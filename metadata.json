@@ -1,0 +1,8 @@
+{
+  "name": "Open Climate Analysis",
+  "description": "Interactive climate analysis tool for visualizing, comparing, and sharing climate data on an interactive map.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": []
+}

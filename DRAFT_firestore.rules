@@ -1,0 +1,76 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Since this app might just need people to sign in via google where email_verified is true automatically.
+    // If not, we can just check request.auth != null. Google sign in provides verified emails.
+
+    function isValidDataset(data) {
+      return data is map
+        && data.keys().hasAll(['id', 'name', 'location', 'variables', 'startDate', 'endDate'])
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 200
+        && data.location is map
+        && data.variables is list && data.variables.size() <= 10
+        && data.startDate is string && data.startDate.size() <= 30
+        && data.endDate is string && data.endDate.size() <= 30;
+    }
+
+    function isValidAnalysis(data) {
+      return data is map
+        && data.keys().hasAll(['userId', 'title', 'description', 'datasets', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() <= 200
+        && data.description is string && data.description.size() <= 1000
+        && data.datasets is list && data.datasets.size() <= 10
+        && (data.datasets.size() == 0 || isValidDataset(data.datasets[0]))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /analyses/{analysisId} {
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || true); 
+      // User requested "save to share with others", so getting a specific analysis is permitted generally, but listing is restricted.
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      
+      allow create: if isSignedIn() 
+        && isValidId(analysisId)
+        && isValidAnalysis(incoming())
+        && data.keys().size() == 6
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidAnalysis(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'datasets', 'updatedAt']);
+
+      allow delete: if isSignedIn()
+        && existing().userId == request.auth.uid;
+    }
+  }
+}

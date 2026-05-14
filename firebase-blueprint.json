@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "Analysis": {
+      "title": "Analysis",
+      "description": "A saved climate data analysis containing datasets to compare.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who created the analysis."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the analysis."
+        },
+        "description": {
+          "type": "string",
+          "description": "A description of the analysis."
+        },
+        "datasets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Dataset"
+          },
+          "description": "The datasets included in this analysis."
+        },
+        "createdAt": {
+          "type": "timestamp"
+        },
+        "updatedAt": {
+          "type": "timestamp"
+        }
+      },
+      "required": ["userId", "title", "datasets", "createdAt", "updatedAt"]
+    }
+  },
+  "definitions": {
+    "Dataset": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "location": { "type": "object" },
+        "variables": { "type": "array", "items": { "type": "string" } },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" }
+      },
+      "required": ["id", "name", "location", "variables", "startDate", "endDate"]
+    }
+  },
+  "firestore": {
+    "/analyses/{analysisId}": {
+      "schema": {
+        "$ref": "Analysis"
+      },
+      "description": "Collection of saved climate analyses."
+    }
+  }
+}

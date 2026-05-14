@@ -1,0 +1,65 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      // In a simple app we might not require email_verified to be true if just signing in with google, but let's encourage it.
+      // Actually, since they might share links, maybe we read analyses without being signed in? The prompt says "save the analysis to share with others." Let's allow public reads for analyses but strictly validate writes.
+      return request.auth != null;
+    }
+
+    function isValidDataset(data) {
+      return data is map
+        && data.id is string
+        && data.name is string
+        && data.variables is list
+        && data.startDate is string
+        && data.endDate is string;
+    }
+
+    function isValidAnalysis(data) {
+      return data is map
+        && data.userId == request.auth.uid
+        && data.title is string
+        && data.description is string
+        && data.datasets is list
+        && (data.datasets.size() == 0 || isValidDataset(data.datasets[0]));
+    }
+
+    match /analyses/{analysisId} {
+      allow get: if isValidId(analysisId); 
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      
+      allow create: if isSignedIn() 
+        && isValidId(analysisId)
+        && isValidAnalysis(incoming());
+
+      allow update: if isSignedIn()
+        && isValidId(analysisId)
+        && isValidAnalysis(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId;
+
+      allow delete: if isSignedIn()
+        && isValidId(analysisId)
+        && existing().userId == request.auth.uid;
+    }
+  }
+}
