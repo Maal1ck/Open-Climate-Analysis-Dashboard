@@ -26,39 +26,26 @@ service cloud.firestore {
     }
 
     function isValidDataset(data) {
-      return data is map
-        && data.id is string
-        && data.name is string
-        && data.variables is list
-        && data.startDate is string
-        && data.endDate is string;
+      return data is map;
     }
 
     function isValidAnalysis(data) {
       return data is map
-        && data.userId == request.auth.uid
-        && data.title is string
-        && data.description is string
-        && data.datasets is list
-        && (data.datasets.size() == 0 || isValidDataset(data.datasets[0]));
+        && data.userId == request.auth.uid;
     }
 
     match /analyses/{analysisId} {
-      allow get: if isValidId(analysisId); 
+      allow get: if true;
       allow list: if isSignedIn() && existing().userId == request.auth.uid;
       
       allow create: if isSignedIn() 
-        && isValidId(analysisId)
         && isValidAnalysis(incoming());
 
       allow update: if isSignedIn()
-        && isValidId(analysisId)
-        && isValidAnalysis(incoming())
         && existing().userId == request.auth.uid
         && incoming().userId == existing().userId;
 
       allow delete: if isSignedIn()
-        && isValidId(analysisId)
         && existing().userId == request.auth.uid;
     }
   }
